@@ -22,8 +22,14 @@ func (m *TestDBRepo) AllUsers() ([]*data.User, error) {
 
 // GetUser returns one user by id
 func (m *TestDBRepo) GetUser(id int) (*data.User, error) {
+	if id != 1 {
+		return nil, errors.New("user not found")
+	}
+
 	user := data.User{
-		ID: 1,
+		ID:       1,
+		Username: "Admin",
+		Email:    "admin@example.com",
 	}
 
 	return &user, nil
@@ -48,6 +54,10 @@ func (m *TestDBRepo) GetUserByEmail(email string) (*data.User, error) {
 
 // UpdateUser updates one user in the database
 func (m *TestDBRepo) UpdateUser(u data.User) error {
+	if u.ID != 1 {
+		return errors.New("update failed - user not found")
+	}
+
 	return nil
 }
 
