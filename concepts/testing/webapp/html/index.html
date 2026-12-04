@@ -75,6 +75,10 @@
   let refreshTokenDisplay = document.getElementById("refresh");
   let logoutBtn = document.getElementById("logout");
 
+  // call refreshTokens; this will, by default, log the user in if the sessions
+  // has a valid, non-expired __Host-refresh-token cookie.
+  document.addEventListener("DOMContentLoaded", refreshTokens);
+
   loginBtn.addEventListener("click", function() {
     const payload = {
       email: document.getElementById("email").value,
@@ -96,6 +100,8 @@
           refresh_token = data.refresh_token;
 
           setUI(true);
+        } else {
+          setUI(false);
         }
       })
       .catch(error => {
@@ -103,6 +109,31 @@
         alert(error);
       });
   });
+
+  function refreshTokens() {
+    // send GET request which include __Host-refresh-token cookie, if it exists
+    const requestOptions = {
+      method: "GET",
+      credentials: "include"
+    };
+
+    fetch("/web/refresh-token", requestOptions)
+      .then(response => response.json())
+      .then(data => {
+        if (data.access_token) {
+          access_token = data.access_token;
+          refresh_token = data.refresh_token;
+
+          setUI(true);
+        } else {
+          setUI(false);
+        }
+      })
+      .catch(error => {
+        console.error("Error:", error);
+        alert(error);
+      });
+  }
 
   function setUI(loggedIn) {
     if (loggedIn) {
