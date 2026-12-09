@@ -79,6 +79,19 @@
   // has a valid, non-expired __Host-refresh-token cookie.
   document.addEventListener("DOMContentLoaded", refreshTokens);
 
+  const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+  let refreshTimer = null;
+
+  function autoRefresh() {
+    if (refreshTimer !== null) return; // already running
+
+    refreshTimer = setInterval(() => {
+      if (access_token !== "") {
+        refreshTokens();
+      }
+    }, REFRESH_INTERVAL_MS);
+  }
+
   loginBtn.addEventListener("click", function() {
     const payload = {
       email: document.getElementById("email").value,
@@ -100,6 +113,7 @@
           refresh_token = data.refresh_token;
 
           setUI(true);
+          autoRefresh();
         } else {
           setUI(false);
         }
@@ -125,6 +139,7 @@
           refresh_token = data.refresh_token;
 
           setUI(true);
+          autoRefresh();
         } else {
           setUI(false);
         }
