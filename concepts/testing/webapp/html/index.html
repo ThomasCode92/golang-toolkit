@@ -189,6 +189,14 @@
     }
   }
 
+  logoutBtn.addEventListener("click", function() {
+    access_token = "";
+    refresh_token = "";
+    fetch("/web/logout", { method: "DELETE", credentials: "include" })
+      .then(() => setUI(false))
+      .catch(error => console.error("Error:", error));
+  });
+
 </script>
 
 </body>
