@@ -179,6 +179,23 @@ func (app *application) refreshUsingCookie(w http.ResponseWriter, r *http.Reques
 	app.errorJSON(w, errors.New("invalid refresh token"), http.StatusUnauthorized)
 }
 
+func (app *application) deleteRefreshCookie(w http.ResponseWriter, r *http.Request) {
+	deleteCookie := http.Cookie{
+		Name:     "__Host-refresh_token",
+		Path:     "/",
+		Value:    "",
+		Expires:  time.Unix(0, 0),
+		MaxAge:   -1,
+		SameSite: http.SameSiteStrictMode,
+		Domain:   "localhost",
+		HttpOnly: true,
+		Secure:   true,
+	}
+
+	http.SetCookie(w, &deleteCookie)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (app *application) allUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := app.DB.AllUsers()
 	if err != nil {
@@ -252,22 +269,5 @@ func (app *application) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (app *application) deleteRefreshCookie(w http.ResponseWriter, r *http.Request) {
-	deleteCookie := http.Cookie{
-		Name:     "__Host-refresh_token",
-		Path:     "/",
-		Value:    "",
-		Expires:  time.Unix(0, 0),
-		MaxAge:   -1,
-		SameSite: http.SameSiteStrictMode,
-		Domain:   "localhost",
-		HttpOnly: true,
-		Secure:   true,
-	}
-
-	http.SetCookie(w, &deleteCookie)
 	w.WriteHeader(http.StatusNoContent)
 }
