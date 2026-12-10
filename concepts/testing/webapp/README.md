@@ -1,20 +1,21 @@
 # The `webapp` Module - Web Application & REST API
 
 `webapp` is a single Go module containing a server-rendered web application, a
-JSON REST API, and a small helper CLI. Both servers use PostgreSQL and share the
-same data and repository layers.
+JSON REST API with a small browser SPA for testing it, and a helper CLI. Both
+servers use PostgreSQL and share the same data and repository layers.
 
 ## 📁 Project Layout
 
 ```bash
 webapp/
 ├── cmd/
-│   ├── api/         # JSON REST API server (port 8090)
+│   ├── api/         # JSON REST API + SPA (port 8090)
 │   ├── web/         # server-rendered web app (port 8080)
 │   └── cli/         # generates JWTs for manual API testing
 ├── pkg/
 │   ├── data/        # domain models
 │   └── repository/  # repository interface + Postgres/test implementations
+├── html/            # simple browser SPA served by the API
 ├── templates/       # HTML templates for the web app
 ├── sql/init.sql     # database schema and seeded admin user
 ├── api/api.http     # sample API requests for an IDE HTTP client
@@ -26,7 +27,7 @@ webapp/
 | Path      | Port | Description                                                |
 |-----------|------|------------------------------------------------------------|
 | `cmd/web` | 8080 | Server-rendered web app using `html/template` and sessions |
-| `cmd/api` | 8090 | JSON REST API using JWT access and refresh tokens          |
+| `cmd/api` | 8090 | JSON REST API, plus the browser SPA, using JWT tokens      |
 | `cmd/cli` | —    | Prints signed JWTs for manual API testing                  |
 
 The repository pattern keeps handlers testable:
@@ -52,19 +53,29 @@ The database is seeded with an admin user:
 
 ## 🔐 REST API (`cmd/api`)
 
-| Method   | Path              | Authentication | Description                                |
-|----------|-------------------|----------------|--------------------------------------------|
-| `POST`   | `/auth`           | —              | JSON login; returns an access/refresh pair |
-| `POST`   | `/refresh-token`  | —              | Form `refresh_token`; returns a new pair   |
-| `GET`    | `/users`          | Bearer token   | List all users                             |
-| `GET`    | `/users/{userID}` | Bearer token   | Get one user                               |
-| `PUT`    | `/users`          | Bearer token   | Insert a user                              |
-| `PATCH`  | `/users/{userID}` | Bearer token   | Update a user                              |
-| `DELETE` | `/users/{userID}` | Bearer token   | Delete a user                              |
+| Method   | Path                 | Authentication | Description                                            |
+|----------|----------------------|----------------|--------------------------------------------------------|
+| `GET`    | `/`                  | —              | Serves the simple SPA from `html/`                     |
+| `POST`   | `/auth`              | —              | JSON login; returns an access/refresh pair             |
+| `POST`   | `/refresh-token`     | —              | Form `refresh_token`; returns a new pair               |
+| `POST`   | `/web/auth`          | —              | SPA login; same as `/auth` and sets the refresh cookie |
+| `GET`    | `/web/refresh-token` | Refresh cookie | Returns a new pair from the refresh cookie             |
+| `DELETE` | `/web/logout`        | Refresh cookie | Clears the refresh cookie; responds `204`              |
+| `GET`    | `/users`             | Bearer token   | List all users                                         |
+| `GET`    | `/users/{userID}`    | Bearer token   | Get one user                                           |
+| `PUT`    | `/users`             | Bearer token   | Insert a user                                          |
+| `PATCH`  | `/users/{userID}`    | Bearer token   | Update a user                                          |
+| `DELETE` | `/users/{userID}`    | Bearer token   | Delete a user                                          |
 
-Access tokens expire after 15 minutes and refresh tokens after 24 hours. A
-refresh request is only accepted when the refresh token is within 30 seconds of
-expiring. Protected endpoints expect the header:
+Access tokens expire after 15 minutes and refresh tokens after 24 hours.
+`POST /auth` and `POST /web/auth` also set an HttpOnly `__Host-refresh_token`
+cookie scoped to `localhost`, which is what the browser SPA uses.
+
+A `POST /refresh-token` request is only accepted when the refresh token is within
+30 seconds of expiring. The browser flow instead uses
+`GET /web/refresh-token`, which reads the cookie and always issues a new pair
+(the 30-second check is intentionally skipped), so the SPA can refresh on a
+timer. Protected endpoints expect the header:
 
 ```http
 Authorization: Bearer <access_token>
@@ -72,6 +83,20 @@ Authorization: Bearer <access_token>
 
 The `cmd/cli` helper uses the same default signing secret and issuer (`example.com`) as the API, so its tokens work with
 the default API settings.
+
+## 🖥️ Simple SPA (`html/index.html`)
+
+`GET /` on the API server serves a small Bootstrap-based SPA that exercises the
+API from the browser:
+
+- **Login** posts to `/web/auth` and keeps the access token in memory.
+- The refresh cookie keeps the session alive: the page calls
+  `/web/refresh-token` on load and every 10 minutes while logged in.
+- **Get User ID 1** calls `/users/1` with the bearer token.
+- **Logout** calls `/web/logout` and clears the tokens from the page.
+
+Open it at <http://localhost:8090/>. Use `localhost` rather than `127.0.0.1`,
+because the refresh cookie is scoped to the `localhost` domain.
 
 ## 🚀 Running the Applications
 
@@ -94,7 +119,7 @@ servers and rebuilds them when source files change. The applications are then
 available at:
 
 - Web app: <http://localhost:8080>
-- REST API: <http://localhost:8090>
+- REST API and SPA: <http://localhost:8090>
 
 Stop the containers with:
 
@@ -127,7 +152,7 @@ DSN="host=localhost port=5432 user=postgres password=postgres dbname=users sslmo
 # terminal 1 - web app on :8080
 go run ./cmd/web -dsn "$DSN"
 
-# terminal 2 - REST API on :8090
+# terminal 2 - REST API + SPA on :8090
 go run ./cmd/api -dsn "$DSN"
 ```
 
@@ -137,7 +162,9 @@ The API also accepts `-domain` (used as the JWT issuer/audience) and
 ## 🧪 Manual API Testing
 
 `api/api.http` contains sample requests for IDE HTTP clients such as the
-JetBrains HTTP client or VS Code REST Client. You can also use `curl`.
+JetBrains HTTP client or VS Code REST Client. You can also use `curl`, or open
+<http://localhost:8090/> for the browser SPA and log in with the seeded admin
+user.
 
 From `concepts/testing/webapp`, generate a valid token with the CLI and call a
 protected endpoint:
